@@ -175,7 +175,7 @@ class SpecCoverageLinter:
             tree = ast.parse(content, filename=str(test_file))
 
             for node in ast.walk(tree):
-                if isinstance(node, ast.FunctionDef) and node.name.startswith("test_"):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
                     # Look for @pytest.mark.req decorators
                     req_ids = []
                     for decorator in node.decorator_list:
@@ -236,7 +236,7 @@ class SpecCoverageLinter:
                             return node.value.value.id == "pytest"
         return False
 
-    def _get_test_name(self, func_node: ast.FunctionDef, tree: ast.Module) -> str:
+    def _get_test_name(self, func_node: ast.FunctionDef | ast.AsyncFunctionDef, tree: ast.Module) -> str:
         """Get the full test name including class if present.
 
         Args:
@@ -268,7 +268,7 @@ class SpecCoverageLinter:
                 tree = ast.parse(content, filename=str(test_file))
 
                 for node in ast.walk(tree):
-                    if isinstance(node, ast.FunctionDef) and node.name.startswith("test_"):
+                    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
                         test_name = self._get_test_name(node, tree)
                         full_test_name = f"{test_file.relative_to(self.tests_dir)}::{test_name}"
                         all_tests.append(full_test_name)
