@@ -237,6 +237,22 @@ def merge_config_with_args(config: Config, args: Any, command: str) -> dict[str,
     elif command == "check-coverage":
         cmd_config = config.get_check_coverage_config()
 
+        # specs_dir
+        if hasattr(args, "specs_dir") and args.specs_dir is not None:
+            result["specs_dir"] = args.specs_dir
+        elif "specs_dir" in cmd_config:
+            result["specs_dir"] = cmd_config["specs_dir"]
+        else:
+            result["specs_dir"] = None
+
+        # tests_dir
+        if hasattr(args, "tests_dir") and args.tests_dir is not None:
+            result["tests_dir"] = args.tests_dir
+        elif "tests_dir" in cmd_config:
+            result["tests_dir"] = cmd_config["tests_dir"]
+        else:
+            result["tests_dir"] = None
+
         # min_coverage
         if hasattr(args, "min_coverage") and args.min_coverage is not None:
             result["min_coverage"] = args.min_coverage

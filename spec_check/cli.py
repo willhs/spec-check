@@ -120,10 +120,13 @@ def cmd_check_coverage(args) -> int:
         config = load_config(Path(args.directory))
         merged_config = merge_config_with_args(config, args, "check-coverage")
 
+        specs_dir = merged_config.get("specs_dir")
+        tests_dir = merged_config.get("tests_dir")
+
         linter = SpecCoverageLinter(
             root_dir=Path(args.directory),
-            specs_dir=Path(args.specs_dir) if args.specs_dir else None,
-            tests_dir=Path(args.tests_dir) if args.tests_dir else None,
+            specs_dir=Path(specs_dir) if specs_dir else None,
+            tests_dir=Path(tests_dir) if tests_dir else None,
             min_coverage=merged_config["min_coverage"],
         )
 
