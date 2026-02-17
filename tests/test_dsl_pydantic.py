@@ -56,8 +56,8 @@ class TestPydanticModels:
         with pytest.raises(ValueError, match="Invalid regex"):
             IdentifierSpec(pattern=r"[invalid(regex")
 
-    def test_spec_module_requires_section(self):
-        """Test that modules must have at least one required section."""
+    def test_spec_module_allows_optional_only_sections(self):
+        """Test that modules can have all-optional sections."""
         from spec_check.dsl.models import SectionSpec
 
         # Valid: has required section
@@ -70,15 +70,15 @@ class TestPydanticModels:
         )
         assert module1.name == "Test"
 
-        # Invalid: no required sections
-        with pytest.raises(ValueError, match="at least one required section"):
-            SpecModule(
-                name="Test",
-                description="Test module",
-                file_pattern=r"test\.md",
-                location_pattern=r"test/",
-                sections=[SectionSpec(heading="Optional", heading_level=2, required=False)],
-            )
+        # Also valid: no required sections (e.g., project doc types)
+        module2 = SpecModule(
+            name="Test",
+            description="Test module",
+            file_pattern=r"test\.md",
+            location_pattern=r"test/",
+            sections=[SectionSpec(heading="Optional", heading_level=2, required=False)],
+        )
+        assert module2.name == "Test"
 
 
 class TestSpecTypeRegistry:

@@ -195,8 +195,14 @@ class SpecExtractor:
         # Extract spec ID from metadata
         self.document.spec_id = self._extract_spec_id(content)
 
-        # Extract metadata from the document header
-        self.document.metadata = self._extract_metadata(self.document.raw_tokens)
+        # Extract YAML front-matter first (takes precedence)
+        yaml_metadata = self._extract_yaml_frontmatter(content)
+
+        # Extract inline metadata from the document header
+        inline_metadata = self._extract_metadata(self.document.raw_tokens)
+
+        # Merge metadata (YAML takes precedence)
+        self.document.metadata = {**inline_metadata, **yaml_metadata}
 
         # Extract requirements, tracking code block context
         self.document.requirements = self._extract_requirements(self.document.raw_tokens, content)
@@ -249,6 +255,51 @@ class SpecExtractor:
                     metadata[key] = value
 
         return metadata
+
+    def _extract_yaml_frontmatter(self, content: str) -> dict[str, Any]:
+        """Extract YAML front-matter from markdown content.
+
+        YAML front-matter is delimited by --- at the start of the file:
+            ---
+            id: my-doc
+            type: spec
+            purpose: "Document purpose"
+            ---
+
+        Args:
+            content: Raw markdown content
+
+        Returns:
+            Dictionary of front-matter key-value pairs, or empty dict if none
+        """
+        # Check if content starts with front-matter delimiter
+        if not content.startswith("---"):
+            return {}
+
+        # Find the closing delimiter
+        lines = content.split("\n")
+        end_index = -1
+        for i, line in enumerate(lines[1:], start=1):
+            if line.strip() == "---":
+                end_index = i
+                break
+
+        if end_index == -1:
+            return {}
+
+        # Extract and parse YAML
+        yaml_content = "\n".join(lines[1:end_index])
+        try:
+            import yaml
+
+            metadata = yaml.safe_load(yaml_content)
+            if isinstance(metadata, dict):
+                # Convert all values to strings for consistency
+                return {k: v for k, v in metadata.items() if v is not None}
+            return {}
+        except Exception:
+            # If YAML parsing fails, return empty dict
+            return {}
 
     def _extract_requirements(self, tokens: list[Token], content: str) -> list[RequirementNode]:
         """Extract requirement nodes from markdown tokens.

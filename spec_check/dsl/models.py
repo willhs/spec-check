@@ -69,6 +69,69 @@ class Cardinality(BaseModel):
         return cls(min=min_val, max=max_val)
 
 
+class FrontmatterFieldSpec(BaseModel):
+    """
+    Defines validation rules for a single front-matter field.
+    """
+
+    required: bool = Field(default=False, description="Whether this field is required")
+    pattern: str | None = Field(default=None, description="Regex pattern for value validation")
+    enum: list[str] | None = Field(default=None, description="Allowed values for this field")
+    field_type: Literal["string", "array", "boolean"] = Field(
+        default="string", description="Expected field type"
+    )
+
+    @field_validator("pattern")
+    @classmethod
+    def pattern_must_be_valid_regex(cls, v: str | None) -> str | None:
+        """Validate that pattern is a valid regex."""
+        if v is not None:
+            try:
+                re.compile(v)
+            except re.error as e:
+                raise ValueError(f"Invalid regex pattern: {e}") from e
+        return v
+
+
+class FrontmatterSpec(BaseModel):
+    """
+    Defines expected front-matter structure for a document type.
+
+    Front-matter validation checks:
+    - Required fields are present
+    - Field values match patterns or enum constraints
+    - The 'type' field matches the expected document type
+    - Additional fields are allowed or rejected
+
+    Example:
+        frontmatter = FrontmatterSpec(
+            required_fields=["id", "type", "purpose"],
+            type_value="spec",  # The 'type' field must be exactly this
+            field_specs={
+                "id": FrontmatterFieldSpec(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$"),
+                "status": FrontmatterFieldSpec(enum=["draft", "active", "deprecated"]),
+            },
+        )
+    """
+
+    required_fields: list[str] = Field(
+        default_factory=lambda: ["id", "type", "purpose"],
+        description="Fields that must be present",
+    )
+    type_value: str | None = Field(
+        default=None,
+        description="Expected value for the 'type' field (e.g., 'spec', 'decision')",
+    )
+    field_specs: dict[str, FrontmatterFieldSpec] = Field(
+        default_factory=dict,
+        description="Validation rules for specific fields",
+    )
+    allow_additional_fields: bool = Field(
+        default=True,
+        description="Whether to allow fields not defined in field_specs",
+    )
+
+
 class IdentifierSpec(BaseModel):
     """
     Defines how identifiers are formatted and located.
@@ -398,6 +461,14 @@ class SpecModule(BaseModel):
     )
 
     identifier: IdentifierSpec | None = Field(default=None)
+    frontmatter: FrontmatterSpec | None = Field(
+        default=None,
+        description="Front-matter validation specification",
+    )
+    frontmatter_type_match: str | None = Field(
+        default=None,
+        description="If set, this module matches documents with this front-matter 'type' value",
+    )
     sections: list[SectionSpec] = Field(default_factory=list)
     references: list[Reference] = Field(default_factory=list)
     classes: dict[str, SpecClass] = Field(default_factory=dict)
@@ -410,14 +481,6 @@ class SpecModule(BaseModel):
             re.compile(v)
         except re.error as e:
             raise ValueError(f"Invalid regex pattern: {e}") from e
-        return v
-
-    @field_validator("sections")
-    @classmethod
-    def at_least_one_required_section(cls, v: list[SectionSpec]) -> list[SectionSpec]:
-        """Ensure at least one section is required."""
-        if v and not any(section.required for section in v):
-            raise ValueError("Module must have at least one required section")
         return v
 
     def matches_file(self, file_path: Path) -> bool:

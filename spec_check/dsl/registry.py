@@ -105,18 +105,30 @@ class SpecTypeRegistry:
         """
         return self._classes.get(name)
 
-    def get_module_for_file(self, file_path: Path) -> SpecModule | None:
+    def get_module_for_file(
+        self, file_path: Path, frontmatter_type: str | None = None
+    ) -> SpecModule | None:
         """
         Find the module type that applies to a file.
 
-        Checks file_pattern and location_pattern for each registered module.
+        Matching priority:
+        1. If frontmatter_type is provided, try to match by frontmatter_type_match first
+        2. Fall back to file_pattern and location_pattern matching
 
         Args:
             file_path: Path to the file
+            frontmatter_type: Optional front-matter 'type' value for matching
 
         Returns:
             Matching module or None if no match found
         """
+        # First, try to match by front-matter type (if provided)
+        if frontmatter_type:
+            for module in self._modules.values():
+                if module.frontmatter_type_match == frontmatter_type:
+                    return module
+
+        # Fall back to path-based matching
         for module in self._modules.values():
             if module.matches_file(file_path):
                 return module

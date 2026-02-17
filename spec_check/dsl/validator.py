@@ -276,6 +276,11 @@ class DSLValidator:
             if doc_ctx.module_def:
                 self._validate_structure(doc_ctx)
 
+        # Pass 4b: Front-matter validation
+        for doc_ctx in self.documents.values():
+            if doc_ctx.module_def and doc_ctx.module_def.frontmatter:
+                self._validate_frontmatter(doc_ctx)
+
         # Pass 5: Content validation
         for doc_ctx in self.documents.values():
             if doc_ctx.module_def:
@@ -377,8 +382,13 @@ class DSLValidator:
 
     def _assign_type_and_register(self, doc_ctx: DocumentContext) -> None:
         """Pass 3: Assign module type and register IDs."""
-        # Find matching module definition
-        module_def = self.type_registry.get_module_for_file(doc_ctx.file_path)
+        # Extract front-matter type for matching
+        frontmatter_type = None
+        if doc_ctx.parsed_doc and doc_ctx.parsed_doc.metadata:
+            frontmatter_type = doc_ctx.parsed_doc.metadata.get("type")
+
+        # Find matching module definition (front-matter type takes precedence)
+        module_def = self.type_registry.get_module_for_file(doc_ctx.file_path, frontmatter_type)
 
         if not module_def:
             # No matching type definition - this might be ok
@@ -480,6 +490,93 @@ class DSLValidator:
                             file_path=str(doc_ctx.file_path),
                             message=f"Required section '{section_def.heading}' not found",
                             suggestion=suggestion,
+                        )
+                    )
+
+    def _validate_frontmatter(self, doc_ctx: DocumentContext) -> None:
+        """Pass 4b: Validate front-matter against module's frontmatter spec."""
+        if not doc_ctx.module_def or not doc_ctx.module_def.frontmatter:
+            return
+
+        fm_spec = doc_ctx.module_def.frontmatter
+        metadata = doc_ctx.parsed_doc.metadata if doc_ctx.parsed_doc else {}
+
+        if not metadata:
+            # No front-matter at all
+            if fm_spec.required_fields:
+                self.errors.append(
+                    ValidationError(
+                        error_type="missing_frontmatter",
+                        severity="error",
+                        file_path=str(doc_ctx.file_path),
+                        message="Document has no front-matter but requires fields: "
+                        + ", ".join(fm_spec.required_fields),
+                        suggestion="Add YAML front-matter at the start of the document",
+                    )
+                )
+            return
+
+        # Check required fields
+        for field_name in fm_spec.required_fields:
+            if field_name not in metadata:
+                self.errors.append(
+                    ValidationError(
+                        error_type="missing_frontmatter_field",
+                        severity="error",
+                        file_path=str(doc_ctx.file_path),
+                        message=f"Required front-matter field '{field_name}' is missing",
+                        suggestion=f"Add '{field_name}:' to front-matter",
+                    )
+                )
+
+        # Check type field matches expected value
+        if fm_spec.type_value and "type" in metadata:
+            actual_type = metadata["type"]
+            if actual_type != fm_spec.type_value:
+                self.errors.append(
+                    ValidationError(
+                        error_type="wrong_frontmatter_type",
+                        severity="error",
+                        file_path=str(doc_ctx.file_path),
+                        message=f"Front-matter 'type' is '{actual_type}', "
+                        f"expected '{fm_spec.type_value}'",
+                        suggestion=f"Change type to '{fm_spec.type_value}' or move file "
+                        f"to appropriate directory",
+                    )
+                )
+
+        # Validate individual fields
+        for field_name, field_spec in fm_spec.field_specs.items():
+            if field_name not in metadata:
+                continue  # Required fields handled above
+
+            value = metadata[field_name]
+
+            # Check pattern
+            if field_spec.pattern:
+                str_value = str(value) if not isinstance(value, str) else value
+                if not re.match(field_spec.pattern, str_value):
+                    self.errors.append(
+                        ValidationError(
+                            error_type="invalid_frontmatter_value",
+                            severity="error",
+                            file_path=str(doc_ctx.file_path),
+                            message=f"Front-matter field '{field_name}' value '{value}' "
+                            f"does not match pattern: {field_spec.pattern}",
+                        )
+                    )
+
+            # Check enum
+            if field_spec.enum:
+                if value not in field_spec.enum:
+                    allowed = ", ".join(field_spec.enum)
+                    self.errors.append(
+                        ValidationError(
+                            error_type="invalid_frontmatter_value",
+                            severity="error",
+                            file_path=str(doc_ctx.file_path),
+                            message=f"Front-matter field '{field_name}' value '{value}' "
+                            f"is not one of: {allowed}",
                         )
                     )
 
@@ -846,8 +943,11 @@ class DSLValidator:
             doc = parse_markdown_file(file_path)
             section_tree = build_section_tree(doc)
 
-            # Try to match against type definitions
-            module_def = self.type_registry.get_module_for_file(file_path)
+            # Extract front-matter type for matching
+            frontmatter_type = doc.metadata.get("type") if doc.metadata else None
+
+            # Try to match against type definitions (front-matter type takes precedence)
+            module_def = self.type_registry.get_module_for_file(file_path, frontmatter_type)
 
             if module_def:
                 # TYPED: Store for full validation
