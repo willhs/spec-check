@@ -216,6 +216,12 @@ All of these must pass for CI to succeed.
 
 ## Git Workflow
 
+### Remotes
+
+- `origin` → `TradeMe/spec-check` (upstream)
+- `willhs` → `willhs/spec-check` (Will's fork)
+- **Always push to the `willhs` remote**, not `origin`
+
 ### Branch Naming
 
 Use descriptive branch names prefixed with `claude/`:
