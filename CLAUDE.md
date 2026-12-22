@@ -18,16 +18,6 @@ This document provides guidelines for AI-assisted development sessions on this p
 - Use `pip install` (or `uv pip install`)
 - Use `pip freeze` or `pip list`
 
-### Why uv?
-
-`uv` is a fast Python package installer and resolver that:
-- Automatically manages virtual environments
-- Ensures reproducible dependencies via `uv.lock`
-- Runs significantly faster than pip
-- Integrates seamlessly with `pyproject.toml`
-
-**Key principle:** All Python commands must be prefixed with `uv run`. This ensures you're using the correct environment with the correct dependencies.
-
 ### Dependency Management
 
 **Adding new dependencies:**
@@ -164,38 +154,6 @@ The project provides six linters:
 - Test files should match spec files: `specs/feature.md` → `tests/test_feature.py`
 - Unit tests without spec links are allowed (for implementation details)
 
-## Common Issues and Solutions
-
-### Issue: Ruff Format Failures in CI
-
-**Symptom:** CI fails with "Would reformat: ..." messages
-
-**Solution:**
-```bash
-# Always run BOTH ruff commands:
-uv run ruff check --fix spec_check/ tests/
-uv run ruff format spec_check/ tests/
-```
-
-### Issue: Type Annotation Errors
-
-**Symptom:** `UP035`, `UP045`, or `UP006` errors from ruff
-
-**Solution:** Use Python 3.10+ native types:
-- `list[X]` instead of `List[X]`
-- `dict[K, V]` instead of `Dict[K, V]`
-- `X | None` instead of `Optional[X]`
-- `tuple[X, Y]` instead of `Tuple[X, Y]`
-
-### Issue: Import Errors
-
-**Symptom:** `F401` errors about unused imports
-
-**Solution:** Remove the unused imports. Ruff can fix these automatically:
-```bash
-uv run ruff check --fix spec_check/ tests/
-```
-
 ## CI/CD Pipeline
 
 The CI runs the following checks:
@@ -242,15 +200,6 @@ Use conventional commit format with the Claude signature:
 
 Co-Authored-By: Claude <noreply@anthropic.com>
 ```
-
-### Before Pushing
-
-**Critical checklist:**
-- [ ] Run `uv run ruff check spec_check/ tests/`
-- [ ] Run `uv run ruff format spec_check/ tests/`
-- [ ] Run `uv run pytest tests/ -v`
-- [ ] Run project linters if relevant to changes
-- [ ] Verify all checks pass
 
 ## Testing
 
@@ -303,10 +252,3 @@ Before ending a development session:
 - [ ] Changes pushed to remote branch
 - [ ] CI checks started (verify in GitHub Actions)
 
-## Questions or Issues?
-
-If you encounter issues not covered here:
-1. Check the CI logs for detailed error messages
-2. Review similar tests in the codebase
-3. Consult the project README.md
-4. Check Python 3.10+ documentation for type hint syntax
